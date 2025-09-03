@@ -1,0 +1,2 @@
+roller_type,roller_id,defect_status,defects_detected
+TEST_ROLLER,2,defective,"[""rust"", ""dent""]"

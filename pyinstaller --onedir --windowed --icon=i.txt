@@ -1,0 +1,6 @@
+pyinstaller --onedir --windowed --icon=images.ico ^
+  --add-data "assets;assets" ^
+  --add-data "models;models" ^
+  --collect-all torch ^
+  --collect-all ultralytics ^
+  main.py

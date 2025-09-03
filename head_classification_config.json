@@ -1,0 +1,6 @@
+{
+    "min_mm": 130.0,
+    "max_mm": 160.0,
+    "roller_type": "abc",
+    "roller_diameter": 300.0
+}

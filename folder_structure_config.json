@@ -1,0 +1,44 @@
+{
+  "inference": {
+    "bf": {
+    },
+    "od": {
+    }
+  },
+  "model_preview": {
+    "bf_preview": "model_preview/bf_preview",
+    "od_preview": "model_preview/od_preview"
+  },
+  "diagnosis_reports": {
+    "overall": {
+      "overall_report": "diagnosis_reports/overall/overall_report",
+      "status_chart": "diagnosis_reports/overall/status_chart",
+      "defectwise_chart": "diagnosis_reports/overall/defectwise_chart"
+    },
+    "bigface": {
+      "bigface_report": "diagnosis_reports/bigface/bigface_report",
+      "status_chart": "diagnosis_reports/bigface/status_chart",
+      "defectwise_chart": "diagnosis_reports/bigface/defectwise_chart"
+    },
+    "od": {
+      "od_report": "diagnosis_reports/od/od_report",
+      "status_chart": "diagnosis_reports/od/status_chart",
+      "defectwise_chart": "diagnosis_reports/od/defectwise_chart"
+    },
+    "all": {
+      "all_report": "diagnosis_reports/all/all_report",
+      "status_chart": "diagnosis_reports/all/status_chart",
+      "defectwise_chart": "diagnosis_reports/all/defectwise_chart"
+    }
+  },
+  "settings_history": {
+    "bigface": "settings_history/bigface",
+    "od": "settings_history/od",
+    "all": "settings_history/all"
+  },
+  "system_report": "system_report",
+  "session_tracking": {
+    "bigface": "session_tracking/bigface",
+    "od": "session_tracking/od"
+  }
+}
