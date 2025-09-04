@@ -334,7 +334,7 @@ class PasswordManager:
                 cursor.close()
                 connection.close()
     
-    def delete_user(self, employee_id):
+    def delete_user(self, employee_id, force_delete=False):
         """Delete user (admin function) with foreign key constraint handling"""
         connection = self.connect_db()
         if not connection:
@@ -355,8 +355,37 @@ class PasswordManager:
             if user_role == 'Super Admin':
                 return False, "Cannot delete Super Admin account. Super Admin is required for system security."
             
-            # Check for foreign key dependencies
-            dependencies = []
+            # If not force delete, check for dependencies first
+            if not force_delete:
+                dependencies = self.get_user_dependencies(employee_id)
+                if dependencies:
+                    dependency_list = ", ".join(dependencies)
+                    return False, f"User has dependent records in: {dependency_list}"
+            
+            # If no dependencies or force_delete is True, proceed with deletion
+            query = "DELETE FROM users WHERE employee_id = %s"
+            cursor.execute(query, (employee_id,))
+            connection.commit()
+            
+            return True, f"User {employee_id} deleted successfully"
+            
+        except Error as e:
+            return False, f"Error deleting user: {e}"
+        finally:
+            if connection.is_connected():
+                cursor.close()
+                connection.close()
+
+    def get_user_dependencies(self, employee_id):
+        """Get list of dependent records for a user"""
+        connection = self.connect_db()
+        if not connection:
+            return []
+        
+        dependencies = []
+        
+        try:
+            cursor = connection.cursor()
             
             # Check od_inspection_sessions
             try:
@@ -413,22 +442,80 @@ class PasswordManager:
                 if "doesn't exist" not in str(e):
                     print(f"Warning: Error checking system_logs: {e}")
             
-            # If there are dependencies, offer options
-            if dependencies:
-                dependency_list = ", ".join(dependencies)
-                return False, f"Cannot delete user {employee_id}. User has dependent records in: {dependency_list}. Please clean up these records first or deactivate the user instead."
-            
-            # If no dependencies, proceed with deletion
-            query = "DELETE FROM users WHERE employee_id = %s"
-            cursor.execute(query, (employee_id,))
-            connection.commit()
-            
-            return True, f"User {employee_id} deleted successfully"
+            return dependencies
             
         except Error as e:
-            return False, f"Error deleting user: {e}"
+            print(f"Error checking dependencies: {e}")
+            return []
         finally:
             if connection.is_connected():
+                cursor.close()
+                connection.close()
+
+    def delete_user_with_dependencies(self, employee_id):
+        """Delete user along with all dependent records"""
+        connection = self.connect_db()
+        if not connection:
+            return False, "Database connection failed"
+        
+        try:
+            cursor = connection.cursor()
+            
+            # Check if user exists and get role
+            cursor.execute("SELECT employee_id, role FROM users WHERE employee_id = %s", (employee_id,))
+            user_result = cursor.fetchone()
+            if not user_result:
+                return False, f"User {employee_id} not found"
+            
+            user_role = user_result[1]
+            
+            # Prevent deleting Super Admin
+            if user_role == 'Super Admin':
+                return False, "Cannot delete Super Admin account. Super Admin is required for system security."
+            
+            # Start transaction
+            connection.autocommit = False
+            
+            # Delete dependent records first
+            delete_queries = [
+                "DELETE FROM od_inspection_sessions WHERE employee_id = %s",
+                "DELETE FROM bf_inspection_sessions WHERE employee_id = %s", 
+                "DELETE FROM od_threshold_history WHERE employee_id = %s",
+                "DELETE FROM bigface_threshold_history WHERE employee_id = %s",
+                "DELETE FROM system_logs WHERE user_id = %s"
+            ]
+            
+            deleted_counts = []
+            for query in delete_queries:
+                try:
+                    cursor.execute(query, (employee_id,))
+                    deleted_count = cursor.rowcount
+                    if deleted_count > 0:
+                        table_name = query.split("FROM ")[1].split(" WHERE")[0]
+                        deleted_counts.append(f"{table_name}: {deleted_count}")
+                except Error as e:
+                    # Table might not exist, continue
+                    if "doesn't exist" not in str(e):
+                        print(f"Warning during cleanup: {e}")
+            
+            # Finally delete the user
+            cursor.execute("DELETE FROM users WHERE employee_id = %s", (employee_id,))
+            
+            # Commit transaction
+            connection.commit()
+            connection.autocommit = True
+            
+            cleanup_summary = ", ".join(deleted_counts) if deleted_counts else "No dependent records found"
+            return True, f"User {employee_id} and all dependent data deleted successfully. Cleaned up: {cleanup_summary}"
+            
+        except Error as e:
+            # Rollback on error
+            if connection:
+                connection.rollback()
+                connection.autocommit = True
+            return False, f"Error deleting user with dependencies: {e}"
+        finally:
+            if connection and connection.is_connected():
                 cursor.close()
                 connection.close()
     

@@ -37,7 +37,6 @@ from system_check_tab_professional import SystemCheckTab
 from model_preview_tab import ModelPreviewTab
 from user_management_tab import UserManagementTab
 from model_management_tab import ModelManagementTab
-from angle_check_tab import AngleCheckTab
 from enhanced_camera_feeds import EnhancedCameraFeeds
 
 # Import comprehensive monitoring system
@@ -724,7 +723,6 @@ class WelVisionApp(tk.Tk):
         self.nav_buttons = {}
         button_configs = [
             ("Inference", self.show_inference_page),
-            ("Angle Check", self.show_angle_check_page),
             ("Data", self.show_data_page),
             ("Diagnosis", self.show_diagnosis_page),
             ("Settings", self.show_model_preview_page)
@@ -758,22 +756,29 @@ class WelVisionApp(tk.Tk):
         
         # Create navigation buttons with optimized size for better space utilization
         for btn_text, btn_command in button_configs:
-            # Use red color for EXIT button, blue for others
-            if btn_text == "Inference" or btn_text == "Angle Check" or  btn_text == "Data" or  btn_text == "Diagnosis" or  btn_text == "Settings" or  btn_text == "Info" or  btn_text == "System Check" or  btn_text == "Exit":
-                button_color = "#ff4444" if btn_text == "Exit" else "#007bff"
+            # # Use red color for EXIT button, blue for others
+            # if btn_text == "Inference" or btn_text == "Data" or  btn_text == "Diagnosis" or  btn_text == "Settings" or  btn_text == "Info" or  btn_text == "System Check" or  btn_text == "Exit":
+            #     button_color = "#ff4444" if btn_text == "Exit" else "#007bff"
                 
-                btn = tk.Button(bottom_nav_frame, text=btn_text.upper(), font=("Arial", 10, "bold"), 
-                            width=15, height=1, command=btn_command, bg=button_color, fg="white",
-                            relief="raised", bd=2, cursor="hand2")
-                btn.pack(side=tk.LEFT, padx=2, pady=8)
-                self.nav_buttons[btn_text] = btn
-            else:
-                btn = tk.Button(bottom_nav_frame, text=btn_text.upper(), font=("Arial", 10, "bold"), 
-                            width=18, height=1, command=btn_command, bg=button_color, fg="white",
-                            relief="raised", bd=2, cursor="hand2")
-                btn.pack(side=tk.LEFT, padx=2, pady=8)
-                self.nav_buttons[btn_text] = btn
-        
+            #     btn = tk.Button(bottom_nav_frame, text=btn_text.upper(), font=("Arial", 10, "bold"), 
+            #                 width=15, height=1, command=btn_command, bg=button_color, fg="white",
+            #                 relief="raised", bd=2, cursor="hand2")
+            #     btn.pack(side=tk.LEFT, padx=2, pady=8)
+            #     self.nav_buttons[btn_text] = btn
+            # else:
+            #     btn = tk.Button(bottom_nav_frame, text=btn_text.upper(), font=("Arial", 10, "bold"), 
+            #                 width=18, height=1, command=btn_command, bg=button_color, fg="white",
+            #                 relief="raised", bd=2, cursor="hand2")
+            #     btn.pack(side=tk.LEFT, padx=2, pady=8)
+            #     self.nav_buttons[btn_text] = btn
+            
+            button_color = "#ff4444" if btn_text == "Exit" else "#007bff"
+            btn = tk.Button(bottom_nav_frame, text=btn_text.upper(), font=("Arial", 10, "bold"),
+                        width=18, height=2, command=btn_command, bg=button_color, fg="white",
+                        relief="raised", bd=2, cursor="hand2")
+            btn.pack(side=tk.LEFT, padx=2, pady=8)
+            self.nav_buttons[btn_text] = btn
+
         # Enhanced Footer label with improved visibility and spacing
         footer_label = tk.Label(bottom_nav_frame, 
                                text="Developed and maintained by:\n Welvision Innovation Private Ltd", 
@@ -2608,11 +2613,6 @@ class WelVisionApp(tk.Tk):
                 self.inference_tab.od_thread = None
                 self.inference_tab.bf_thread = None
             
-            # Clean up angle check tab
-            if hasattr(self, 'angle_check_tab') and self.angle_check_tab:
-                print("🔄 Cleaning up angle check tab...")
-                self.angle_check_tab.cleanup()
-            
             # Clean up widget references
             if hasattr(self, 'employee_entry'):
                 self.employee_entry = None
@@ -2702,7 +2702,6 @@ class WelVisionApp(tk.Tk):
         try:
             # Create frames for each page
             self.inference_frame = tk.Frame(self.content_frame, bg=APP_BG_COLOR)
-            self.angle_check_frame = tk.Frame(self.content_frame, bg=APP_BG_COLOR)
             self.info_frame = tk.Frame(self.content_frame, bg=APP_BG_COLOR)
             self.data_frame = tk.Frame(self.content_frame, bg=APP_BG_COLOR)
             self.diagnosis_frame = tk.Frame(self.content_frame, bg=APP_BG_COLOR)
@@ -2718,9 +2717,6 @@ class WelVisionApp(tk.Tk):
             
             # Initialize page modules
             self.inference_tab = InferenceTab(self.inference_frame, self)
-            
-            # Initialize angle check tab for OD camera alignment monitoring
-            self.angle_check_tab = AngleCheckTab(self.angle_check_frame, self)
             
             # Initialize info tab (previously settings) with role-specific read-only mode and clear history removal
             read_only_mode = (self.current_role != "Super Admin")  # Only Super Admin can modify settings
@@ -2770,7 +2766,7 @@ class WelVisionApp(tk.Tk):
         try:
             # List of all possible page frames
             page_frames = [
-                'inference_frame', 'angle_check_frame', 'info_frame', 'data_frame', 
+                'inference_frame', 'info_frame', 'data_frame', 
                 'diagnosis_frame', 'model_preview_frame', 'model_management_frame',
                 'user_management_frame', 'system_check_frame'
             ]
@@ -2838,12 +2834,6 @@ class WelVisionApp(tk.Tk):
                     "Please stop the PLC Control System first.")
                 return
             
-            if self.is_angle_check_running():
-                messagebox.showwarning("Access Restricted", 
-                    "Inference is not accessible while Angle Check is running.\n\n"
-                    "Please stop the Angle Check monitoring first.")
-                return
-
             # Load latest threshold values from database before showing the page
             if hasattr(self, 'load_current_thresholds'):
                 self.load_current_thresholds()
@@ -2859,45 +2849,9 @@ class WelVisionApp(tk.Tk):
         except Exception as e:
             print(f"Error switching to Inference page: {e}")
 
-    def show_angle_check_page(self):
-        """Show angle check page for OD camera alignment monitoring"""
-        try:
-            # Check if other conflicting processes are running
-            if self.is_inference_running():
-                messagebox.showwarning("Access Restricted", 
-                    "Angle Check is not accessible while Inference is running.\n\n"
-                    "Please stop the Inference process first.")
-                return
-            
-            if self.is_system_check_running():
-                messagebox.showwarning("Access Restricted", 
-                    "Angle Check is not accessible while PLC Control System is running.\n\n"
-                    "Please stop the PLC Control System first.")
-                return
-            
-            if self.is_model_preview_running():
-                messagebox.showwarning("Access Restricted", 
-                    "Angle Check is not accessible while Settings is running.\n\n"
-                    "Please stop the Settings process first.")
-                return
-            
-            self.hide_all_pages()
-            if hasattr(self, 'angle_check_frame') and self.angle_check_frame:
-                self.angle_check_frame.pack(fill=tk.BOTH, expand=True)
-            self.highlight_active_button("Angle Check")
-            print("Switching to Angle Check page")
-        except Exception as e:
-            print(f"Error switching to Angle Check page: {e}")
-
     def show_info_page(self):
         """Show info page (previously settings page) with role-specific features"""
         try:
-            if self.is_angle_check_running():
-                messagebox.showwarning("Access Restricted", 
-                    "Info is not accessible while Angle Check is running.\n\n"
-                    "Please stop the Angle Check monitoring first.")
-                return
-            
             self.hide_all_pages()
             if hasattr(self, 'info_frame') and self.info_frame:
                 self.info_frame.pack(fill=tk.BOTH, expand=True)
@@ -2909,12 +2863,6 @@ class WelVisionApp(tk.Tk):
     def show_data_page(self):
         """Show data page with error handling"""
         try:
-            if self.is_angle_check_running():
-                messagebox.showwarning("Access Restricted", 
-                    "Data is not accessible while Angle Check is running.\n\n"
-                    "Please stop the Angle Check monitoring first.")
-                return
-            
             self.hide_all_pages()
             if hasattr(self, 'data_frame') and self.data_frame:
                 self.data_frame.pack(fill=tk.BOTH, expand=True)
@@ -2926,11 +2874,7 @@ class WelVisionApp(tk.Tk):
     def show_diagnosis_page(self):
         """Show diagnosis page with error handling"""
         try:
-            if self.is_angle_check_running():
-                messagebox.showwarning("Access Restricted", 
-                    "Diagnosis is not accessible while Angle Check is running.\n\n"
-                    "Please stop the Angle Check monitoring first.")
-                return
+            self.hide_all_pages()
             
             self.hide_all_pages()
             if hasattr(self, 'diagnosis_frame') and self.diagnosis_frame:
@@ -2956,12 +2900,6 @@ class WelVisionApp(tk.Tk):
                     "Please stop the PLC Control System first.")
                 return
             
-            if self.is_angle_check_running():
-                messagebox.showwarning("Access Restricted", 
-                    "Settings is not accessible while Angle Check is running.\n\n"
-                    "Please stop the Angle Check monitoring first.")
-                return
-            
             self.hide_all_pages()
             if hasattr(self, 'model_preview_frame') and self.model_preview_frame:
                 self.model_preview_frame.pack(fill=tk.BOTH, expand=True)
@@ -2973,13 +2911,6 @@ class WelVisionApp(tk.Tk):
     def show_model_management_page(self):
         """Show model management page with RBAC access control"""
         try:
-            # Check if Angle Check is running
-            if self.is_angle_check_running():
-                messagebox.showwarning("Page Restricted", 
-                    "Cannot access Model Management while Angle Check is running.\n\n"
-                    "Please stop the Angle Check process first.")
-                return
-            
             from rbac_manager import get_rbac
             rbac = get_rbac()
             
@@ -3004,13 +2935,6 @@ class WelVisionApp(tk.Tk):
     def show_user_management_page(self):
         """Show user management page with RBAC access control"""
         try:
-            # Check if Angle Check is running
-            if self.is_angle_check_running():
-                messagebox.showwarning("Page Restricted", 
-                    "Cannot access User Management while Angle Check is running.\n\n"
-                    "Please stop the Angle Check process first.")
-                return
-            
             from rbac_manager import get_rbac
             rbac = get_rbac()
             
@@ -3035,13 +2959,6 @@ class WelVisionApp(tk.Tk):
     def show_system_check_page(self):
         """Show system check page - now accessible to all roles"""
         try:
-            # Check if Angle Check is running
-            if self.is_angle_check_running():
-                messagebox.showwarning("Page Restricted", 
-                    "Cannot access System Check while Angle Check is running.\n\n"
-                    "Please stop the Angle Check process first.")
-                return
-            
             # Check if other conflicting processes are running
             if self.is_inference_running():
                 messagebox.showwarning("Access Restricted", 
@@ -3152,44 +3069,6 @@ class WelVisionApp(tk.Tk):
             return getattr(self.system_check_tab, 'system_running', False)
         return False
 
-    def is_angle_check_running(self):
-        """Check if angle check is currently running"""
-        if hasattr(self, 'angle_check_tab'):
-            return getattr(self.angle_check_tab, 'is_running', False)
-        return False
-
-    def lock_tabs_for_angle_check(self):
-        """Lock all navigation tabs when Angle Check is active"""
-        try:
-            # Lock all tabs except Angle Check and Exit
-            tabs_to_lock = ["Inference", "Settings", "Data", "Diagnosis", "Info", 
-                          "Model Management", "User Management", "System Check"]
-            for tab_name in tabs_to_lock:
-                if tab_name in self.nav_buttons:
-                    btn = self.nav_buttons[tab_name]
-                    if btn and btn.winfo_exists():
-                        btn.config(state="disabled", bg="#ff6b6b", fg="#ffffff")
-                        print(f"🔒 Locked {tab_name} tab (Angle Check active)")
-        except Exception as e:
-            print(f"Error locking tabs for angle check: {e}")
-
-    def unlock_tabs_for_angle_check(self):
-        """Unlock navigation tabs when Angle Check stops"""
-        try:
-            # Unlock all tabs
-            tabs_to_unlock = ["Inference", "Settings", "Data", "Diagnosis", "Info", 
-                            "Model Management", "User Management", "System Check"]
-            for tab_name in tabs_to_unlock:
-                if tab_name in self.nav_buttons:
-                    btn = self.nav_buttons[tab_name]
-                    if btn and btn.winfo_exists():
-                        # Restore original color
-                        button_color = "#007bff"  # Default blue color
-                        btn.config(state="normal", bg=button_color, fg="white")
-                        print(f"🔓 Unlocked {tab_name} tab (Angle Check stopped)")
-        except Exception as e:
-            print(f"Error unlocking tabs for angle check: {e}")
-    
     def start_frame_capture_monitoring(self):
         """Start frame capture monitoring thread"""
         self.frame_monitoring_active = True

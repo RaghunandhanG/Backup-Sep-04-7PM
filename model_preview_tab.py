@@ -4308,6 +4308,76 @@ class ModelPreviewTab:
             import traceback
             traceback.print_exc()
     
+    def align_detection_labels_with_thresholds(self, detections, thresholds):
+        """
+        Align detection labels with threshold dictionary keys to ensure proper filtering.
+        
+        This function solves the name mismatch issue between:
+        - Model detection labels (lowercase with underscores): 'damage_on_end', 'black_head'
+        - Threshold dictionary keys (title case with spaces): 'Damage On End', 'Black Head'
+        
+        Args:
+            detections: List of detection tuples (label, x1, y1, x2, y2, class_id, confidence)
+            thresholds: Dictionary with threshold keys in display format
+            
+        Returns:
+            List of detection tuples with aligned labels that match threshold keys
+        """
+        aligned_detections = []
+        
+        print(f"🔗 ALIGNING LABELS: {len(detections)} detections with {len(thresholds)} thresholds")
+        
+        # Create mapping of possible label formats to threshold keys
+        label_mapping = {}
+        
+        for threshold_key in thresholds.keys():
+            # Create variations of threshold key that might match model labels
+            variations = [
+                threshold_key.lower().replace(' ', '_'),    # "Damage On End" -> "damage_on_end"
+                threshold_key.lower().replace(' ', ''),     # "Damage On End" -> "damageonend"
+                threshold_key.lower(),                      # "Damage On End" -> "damage on end"
+                threshold_key,                              # "Damage On End"
+            ]
+            
+            for variation in variations:
+                label_mapping[variation] = threshold_key
+        
+        print(f"📝 Created label mapping: {label_mapping}")
+        
+        # Align each detection
+        for det in detections:
+            label, x1, y1, x2, y2, class_id, confidence = det
+            
+            # Try to find matching threshold key
+            aligned_label = label
+            
+            if label in label_mapping:
+                aligned_label = label_mapping[label]
+                print(f"   🔄 '{label}' -> '{aligned_label}'")
+            else:
+                # Try converting the label to different formats
+                converted_formats = [
+                    label.replace('_', ' ').title(),        # "damage_on_end" -> "Damage On End"
+                    label.title(),                          # "damage" -> "Damage"
+                    label.capitalize(),                     # "damage" -> "Damage"
+                    label.upper(),                          # "damage" -> "DAMAGE"
+                ]
+                
+                for converted in converted_formats:
+                    if converted in thresholds:
+                        aligned_label = converted
+                        print(f"   🔄 '{label}' -> '{aligned_label}' (converted)")
+                        break
+                else:
+                    print(f"   ⚠️ '{label}' - no threshold match found, keeping original")
+            
+            # Create aligned detection tuple
+            aligned_detection = (aligned_label, x1, y1, x2, y2, class_id, confidence)
+            aligned_detections.append(aligned_detection)
+        
+        print(f"✅ Alignment complete: {len(aligned_detections)} detections aligned")
+        return aligned_detections
+    
     def _run_bf_inference_preview(self, frame):
         """Run BF inference using selected preview model with app thresholds"""
         try:
@@ -4420,12 +4490,14 @@ class ModelPreviewTab:
                     
                     # Filter detections based on defect thresholds
                     try:
-                        filtered_detections = filter_detections(detections, class_names, defect_thresholds)
+                        # CRITICAL FIX: Align detection labels with threshold keys before filtering
+                        aligned_detections = self.align_detection_labels_with_thresholds(detections, defect_thresholds)
+                        filtered_detections = filter_detections(aligned_detections, class_names, defect_thresholds)
                         # Always print filtering results for debugging
                         print(f"🔍 BF FILTERING: {len(detections)} total -> {len(filtered_detections)} after filtering")
                         
-                        # Debug each filtering decision
-                        for det in detections:
+                        # Debug each filtering decision using aligned detections
+                        for det in aligned_detections:
                             label = det[0]
                             conf = det[6]
                             threshold_value = defect_thresholds.get(label, 50)
@@ -4597,12 +4669,14 @@ class ModelPreviewTab:
                     
                     # Filter detections based on defect thresholds
                     try:
-                        filtered_detections = filter_detections(detections, class_names, defect_thresholds)
+                        # CRITICAL FIX: Align detection labels with threshold keys before filtering
+                        aligned_detections = self.align_detection_labels_with_thresholds(detections, defect_thresholds)
+                        filtered_detections = filter_detections(aligned_detections, class_names, defect_thresholds)
                         # Always print filtering results for debugging
                         print(f"🔍 OD FILTERING: {len(detections)} total -> {len(filtered_detections)} after filtering")
                         
-                        # Debug each filtering decision
-                        for det in detections:
+                        # Debug each filtering decision using aligned detections
+                        for det in aligned_detections:
                             label = det[0]
                             conf = det[6]
                             threshold_value = defect_thresholds.get(label, 50)

@@ -767,7 +767,7 @@ class UserManagementTab:
             messagebox.showerror("Error", f"Failed to update user: {str(e)}")
     
     def delete_user(self):
-        """Delete selected user with enhanced error handling and RBAC enforcement"""
+        """Delete selected user with enhanced error handling and dependency confirmation"""
         # RBAC check - only Admin or Super Admin can delete users  
         if not self.check_admin_access():
             return
@@ -789,39 +789,74 @@ class UserManagementTab:
             messagebox.showerror("Error", "You cannot delete your own account")
             return
         
-        # Enhanced warning dialog
-        warning_msg = (f"⚠️ PERMANENT DELETION WARNING ⚠️\n\n"
-                      f"User: {employee_id} ({user_role})\n"
-                      f"Email: {item['values'][1]}\n\n"
-                      f"This will PERMANENTLY DELETE the user account.\n"
-                      f"If the user has associated data (sessions, settings),\n"
-                      f"the deletion may fail due to database constraints.\n\n"
-                      f"💡 Consider using 'Deactivate User' instead for safer removal.\n\n"
-                      f"Are you sure you want to proceed with PERMANENT DELETION?")
-        
-        if messagebox.askyesno("⚠️ CONFIRM PERMANENT DELETION", warning_msg):
-            try:
-                from password_manager import password_manager
-                success, message = password_manager.delete_user(employee_id)
+        try:
+            from password_manager import password_manager
+            
+            # First check if user has dependent records
+            dependencies = password_manager.get_user_dependencies(employee_id)
+            
+            if dependencies:
+                # Show confirmation dialog with dependency information
+                dependency_list = "\n• ".join(dependencies)
                 
-                if success:
-                    messagebox.showinfo("✅ Success", f"User {employee_id} has been permanently deleted.\n\n{message}")
-                    self.refresh_user_list()
-                    self.clear_form()
-                    if hasattr(self, 'status_label'):
-                        self.status_label.config(text=f"✅ Deleted user {employee_id}", fg="#28a745")
+                confirm_msg = (f"⚠️ USER DELETION CONFIRMATION ⚠️\n\n"
+                              f"User: {employee_id} ({user_role})\n"
+                              f"Email: {item['values'][1]}\n\n"
+                              f"This user has dependent records in the following tables:\n"
+                              f"• {dependency_list}\n\n"
+                              f"Do you want to delete the user and ALL their data?\n\n"
+                              f"⚠️ This action CANNOT be undone!\n\n"
+                              f"Choose 'Yes' to delete user and all data\n"
+                              f"Choose 'No' to cancel")
+                
+                result = messagebox.askyesno("Confirm Deletion with Data", confirm_msg)
+                
+                if result:
+                    # User confirmed - delete with all dependent data
+                    success, message = password_manager.delete_user_with_dependencies(employee_id)
+                    
+                    if success:
+                        messagebox.showinfo("✅ Success", f"User {employee_id} and all dependent data deleted successfully.\n\n{message}")
+                        self.refresh_user_list()
+                        self.clear_form()
+                        if hasattr(self, 'status_label'):
+                            self.status_label.config(text=f"✅ Deleted user {employee_id} with data", fg="#28a745")
+                    else:
+                        messagebox.showerror("Deletion Failed", f"❌ Failed to delete user with dependencies:\n\n{message}")
+                        if hasattr(self, 'status_label'):
+                            self.status_label.config(text="❌ Deletion failed", fg="red")
                 else:
-                    # Show detailed error with suggestion
-                    error_msg = f"❌ Deletion Failed\n\n{message}\n\n💡 Suggestion: Use 'Deactivate User' instead to safely disable the account while preserving data integrity."
-                    messagebox.showerror("Deletion Failed", error_msg)
+                    # User cancelled
                     if hasattr(self, 'status_label'):
-                        self.status_label.config(text="❌ Deletion failed", fg="red")
+                        self.status_label.config(text="Deletion cancelled by user", fg="#ffc107")
+            else:
+                # No dependencies - simple deletion with confirmation
+                warning_msg = (f"⚠️ DELETE USER CONFIRMATION ⚠️\n\n"
+                              f"User: {employee_id} ({user_role})\n"
+                              f"Email: {item['values'][1]}\n\n"
+                              f"This user has no dependent data records.\n\n"
+                              f"Are you sure you want to delete this user?\n\n"
+                              f"This action cannot be undone.")
                 
-            except Exception as e:
-                error_msg = f"❌ System Error\n\nFailed to delete user: {str(e)}\n\n💡 Try using 'Deactivate User' instead."
-                messagebox.showerror("System Error", error_msg)
-                if hasattr(self, 'status_label'):
-                    self.status_label.config(text="❌ System error", fg="red")
+                if messagebox.askyesno("⚠️ CONFIRM USER DELETION", warning_msg):
+                    success, message = password_manager.delete_user(employee_id)
+                    
+                    if success:
+                        messagebox.showinfo("✅ Success", f"User {employee_id} deleted successfully.\n\n{message}")
+                        self.refresh_user_list()
+                        self.clear_form()
+                        if hasattr(self, 'status_label'):
+                            self.status_label.config(text=f"✅ Deleted user {employee_id}", fg="#28a745")
+                    else:
+                        messagebox.showerror("Deletion Failed", f"❌ Failed to delete user:\n\n{message}")
+                        if hasattr(self, 'status_label'):
+                            self.status_label.config(text="❌ Deletion failed", fg="red")
+                
+        except Exception as e:
+            error_msg = f"❌ System Error\n\nFailed to delete user: {str(e)}\n\n💡 Try using 'Deactivate User' instead."
+            messagebox.showerror("System Error", error_msg)
+            if hasattr(self, 'status_label'):
+                self.status_label.config(text="❌ System error", fg="red")
     
 
     
