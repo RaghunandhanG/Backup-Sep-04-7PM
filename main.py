@@ -21,7 +21,7 @@ import pandas as pd
 from datetime import datetime
 import uuid
 import torch
-from backend import plc_communication, process_frames_od, process_rollers_bigface, capture_frames_bigface, capture_frames_od, trigger_accept_slot, trigger_reject_slot, handle_slot_control_bigface, handle_slot_control_od
+from backend import plc_communication, process_frames_od, process_rollers_bigface, capture_frames_bigface, capture_frames_od, trigger_accept_slot, trigger_reject_slot, handle_slot_control_bigface, handle_slot_control_od, process_rollers_head_classification
 
 # Import configuration and utilities
 from config import *
@@ -908,7 +908,7 @@ class WelVisionApp(tk.Tk):
             # 🔧 NEW: Set employee_id in shared_data if it exists
             self.shared_data['employee_id'] = self.current_user
             # Employee ID set in shared_data (debug removed for performance)
-            # self.head_bf_shared_data = self.manager.dict()
+            self.head_bf_shared_data = self.manager.dict()
 
             # Initialize inspection counters
             self.shared_data['total_inspected'] = 0
@@ -1170,17 +1170,17 @@ class WelVisionApp(tk.Tk):
                 ),
                 Process(
                     target=process_rollers_bigface,
-                    args=(self.shared_frame_bigface, self.frame_lock_bigface, self.roller_queue_bigface,
+                    args=(self.head_bf_shared_data, self.shared_frame_bigface, self.frame_lock_bigface, self.roller_queue_bigface,
                           self.model_bigface_path, self.proximity_count_bigface, self.roller_updation_dict,
                           self.queue_lock, self.shared_data, self.frame_shape,
                           self.shared_annotated_bigface, self.annotated_frame_lock_bigface, self.current_user),
                     name="BF_Inference"
                 ),
-                # Process(
-                #     target=process_rollers_head_classification,
-                #     args=(self.head_bf_shared_data, self.shared_frame_bigface, self.frame_lock_bigface, self.frame_shape, self.shared_data),
-                #     name="BF_Head_Classification"
-                # )
+                Process(
+                    target=process_rollers_head_classification,
+                    args=(self.head_bf_shared_data, self.shared_frame_bigface, self.frame_lock_bigface, self.frame_shape, self.shared_data),
+                    name="BF_Head_Classification"
+                )
             ]
             self.shared_data['show_system_ready_popup'] = False
             for process in self.inference_processes:

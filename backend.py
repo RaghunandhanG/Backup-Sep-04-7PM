@@ -907,109 +907,109 @@ def capture_frames_bigface(shared_frame_bigface, frame_lock_bigface, frame_shape
 
 
 
-# def process_rollers_head_classification(head_bf_shared_data, shared_frame_bigface, frame_lock_bigface, frame_shape, shared_data):
-#     head_frames_folder = r"inference\bf\head_frames"
-#     os.makedirs(head_frames_folder, exist_ok=True)
-#     print(f"📁 HEAD CLASSIFICATION: Created folder {head_frames_folder}")
-#     roller_id = 0
-#     # Removed expensive print operations for performance
-#     print("HEAD CLASSIFICATION PROCESSOR: Started")
+def process_rollers_head_classification(head_bf_shared_data, shared_frame_bigface, frame_lock_bigface, frame_shape, shared_data):
+    head_frames_folder = r"inference\bf\head_frames"
+    os.makedirs(head_frames_folder, exist_ok=True)
+    print(f"📁 HEAD CLASSIFICATION: Created folder {head_frames_folder}")
+    roller_id = 0
+    # Removed expensive print operations for performance
+    print("HEAD CLASSIFICATION PROCESSOR: Started")
 
 
-#     # Set flag for UI to show "System Ready" popup
-#     shared_data['show_system_ready_popup'] = True
+    # Set flag for UI to show "System Ready" popup
+    shared_data['show_system_ready_popup'] = True
         
-#     latest_min, latest_max = get_roller_distance_parameters()
-#     model = YOLO(r"C:\Users\NBC\Downloads\head train 12 - 4 39 PM.pt")
-#     if torch.cuda.is_available():
-#         torch.cuda.set_per_process_memory_fraction(0.8)  # Reserve GPU memory
-#         model.to('cuda', non_blocking=True)
-#         torch.cuda.empty_cache()  # Clear unused memory 
-#         print("✅ Head model loaded successfully on GPU")
-#     else:
-#         model.to('cpu')
-#         print("✅ Head model loaded successfully on CPU")
+    latest_min, latest_max = get_roller_distance_parameters()
+    model = YOLO(r"C:\Users\NBC\Downloads\head train 12 - 4 39 PM.pt")
+    if torch.cuda.is_available():
+        torch.cuda.set_per_process_memory_fraction(0.8)  # Reserve GPU memory
+        model.to('cuda', non_blocking=True)
+        torch.cuda.empty_cache()  # Clear unused memory 
+        print("✅ Head model loaded successfully on GPU")
+    else:
+        model.to('cpu')
+        print("✅ Head model loaded successfully on CPU")
         
 
-#     black_frame = np.zeros(frame_shape, dtype=np.uint8)
-#     try:
+    black_frame = np.zeros(frame_shape, dtype=np.uint8)
+    try:
 
-#         results = model.predict(black_frame, device=0, conf=0.5, verbose=False)
-#         print("Head Model Processed on Black Frame ")
-#     except Exception as e:
-#         print(f"Error during head classification model inference: {e}")
+        results = model.predict(black_frame, device=0, conf=0.5, verbose=False)
+        print("Head Model Processed on Black Frame ")
+    except Exception as e:
+        print(f"Error during head classification model inference: {e}")
 
-#     previous_head_status = False
+    previous_head_status = False
 
-#     while True:
-#         current_head_state = shared_data["head_classification_sensor"]
-#         if current_head_state and not previous_head_status:
-#             roller_id += 1
+    while True:
+        current_head_state = shared_data["head_classification_sensor"]
+        if current_head_state and not previous_head_status:
+            roller_id += 1
             
-#             # Use blocking lock to avoid wasted CPU cycles from frame skipping
-#             with frame_lock_bigface:
-#                 np_frame = np.frombuffer(shared_frame_bigface.get_obj(), dtype=np.uint8).reshape(frame_shape)
-#                 # SAFETY: Must use copy() because annotations modify the frame
-#                 frame = np_frame.copy()
+            # Use blocking lock to avoid wasted CPU cycles from frame skipping
+            with frame_lock_bigface:
+                np_frame = np.frombuffer(shared_frame_bigface.get_obj(), dtype=np.uint8).reshape(frame_shape)
+                # SAFETY: Must use copy() because annotations modify the frame
+                frame = np_frame.copy()
 
 
-#             results = model.predict(frame, device=0, conf=0.7, verbose=False, half=True, agnostic_nms=True)
+            results = model.predict(frame, device=0, conf=0.7, verbose=False, half=True, agnostic_nms=True)
 
-#             boxes = results[0].boxes.xyxy.cpu().numpy()  # shape: [N, 4]
-#             classes = results[0].boxes.cls.cpu().numpy()  # class IDs
-#             x1r, y1r, x2r, y2r = 0, 0, 0, 0
-#             x1d, y1d, x2d, y2d = 0, 0, 0, 0 
-#             for (x1,y1,x2,y2),cls in zip(boxes,classes):
-#                 if cls == 0:
-#                     x1d, y1d, x2d, y2d = x1, y1, x2, y2
-#                 elif cls == 1:
-#                     x1r, y1r, x2r, y2r = x1, y1, x2, y2
+            boxes = results[0].boxes.xyxy.cpu().numpy()  # shape: [N, 4]
+            classes = results[0].boxes.cls.cpu().numpy()  # class IDs
+            x1r, y1r, x2r, y2r = 0, 0, 0, 0
+            x1d, y1d, x2d, y2d = 0, 0, 0, 0 
+            for (x1,y1,x2,y2),cls in zip(boxes,classes):
+                if cls == 0:
+                    x1d, y1d, x2d, y2d = x1, y1, x2, y2
+                elif cls == 1:
+                    x1r, y1r, x2r, y2r = x1, y1, x2, y2
 
 
-#             horizontal_distance = ( (x2r - x1r) - (x2d - x1d) )/2
-#             vertical_distance = ( (y2r - y1r) - (y2d - y1d) )/2
+            horizontal_distance = ( (x2r - x1r) - (x2d - x1d) )/2
+            vertical_distance = ( (y2r - y1r) - (y2d - y1d) )/2
 
-#             distance_pixels = (horizontal_distance + vertical_distance)/2
+            distance_pixels = (horizontal_distance + vertical_distance)/2
 
-#             if distance_pixels < latest_min:
-#                 head_type = "High Head"
-#             elif distance_pixels > latest_max:
-#                 head_type = "Down Head"
-#             else:
-#                 head_type = "Normal"
+            if distance_pixels < latest_min:
+                head_type = "High Head"
+            elif distance_pixels > latest_max:
+                head_type = "Down Head"
+            else:
+                head_type = "Normal"
             
-#             # Optimized: Single print instead of expensive string operations
-#             print(f"HEAD TYPE: {head_type}, Roller ID: {roller_id}")
-#             if head_type == "High Head" or head_type == "Down Head":
-#                 # Removed expensive string multiplication for performance
-#                 data = head_bf_shared_data[roller_id]["defect"] | True
-#                 defect_names = head_bf_shared_data[roller_id]['defect_names'] + [head_type]
-#                 head_bf_shared_data[roller_id] = {'defect': data, 'defect_names': defect_names}
+            # Optimized: Single print instead of expensive string operations
+            print(f"HEAD TYPE: {head_type}, Roller ID: {roller_id}")
+            if head_type == "High Head" or head_type == "Down Head":
+                # Removed expensive string multiplication for performance
+                data = head_bf_shared_data[roller_id]["defect"] | True
+                defect_names = head_bf_shared_data[roller_id]['defect_names'] + [head_type]
+                head_bf_shared_data[roller_id] = {'defect': data, 'defect_names': defect_names}
 
-#                 # HEAD BF SHARED DATA debug removed for performance
+                # HEAD BF SHARED DATA debug removed for performance
 
-#             # Create annotated frame for head classification
-#             annotated_frame = results[0].plot()
+            # Create annotated frame for head classification
+            annotated_frame = results[0].plot()
 
-#             roller_text = f"Roller Id : {roller_id}"
-#             head_type_text = f"Head Type : {head_type}"
-#             distance_text = f"Distance : {distance_pixels:.2f}mm"
+            roller_text = f"Roller Id : {roller_id}"
+            head_type_text = f"Head Type : {head_type}"
+            distance_text = f"Distance : {distance_pixels:.2f}mm"
 
-#             cv2.putText(annotated_frame, roller_text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-#             cv2.putText(annotated_frame, head_type_text, (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-#             cv2.putText(annotated_frame, distance_text, (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+            cv2.putText(annotated_frame, roller_text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+            cv2.putText(annotated_frame, head_type_text, (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+            cv2.putText(annotated_frame, distance_text, (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
             
-#             # Optimized: Cache datetime object to avoid multiple calls
-#             now = datetime.now()
-#             timestamp = now.strftime("%Y%m%d_%H%M%S_%f")[:-3]  # Include milliseconds
-#             head_frame_filename = f"{timestamp}_{roller_id}.jpg"
-#             head_frame_path = os.path.join(head_frames_folder, head_frame_filename)
-#             success = cv2.imwrite(head_frame_path, annotated_frame)
-#             if success:
-#                 print(f"IMAGE STORED FOR HEAD {roller_id}")
-#         previous_head_status = current_head_state
+            # Optimized: Cache datetime object to avoid multiple calls
+            now = datetime.now()
+            timestamp = now.strftime("%Y%m%d_%H%M%S_%f")[:-3]  # Include milliseconds
+            head_frame_filename = f"{timestamp}_{roller_id}.jpg"
+            head_frame_path = os.path.join(head_frames_folder, head_frame_filename)
+            success = cv2.imwrite(head_frame_path, annotated_frame)
+            if success:
+                print(f"IMAGE STORED FOR HEAD {roller_id}")
+        previous_head_status = current_head_state
                 
-def process_rollers_bigface(shared_frame_bigface, frame_lock_bigface, roller_queue_bigface, model_bigface_path, proximity_count_bigface, roller_updation_dict, queue_lock, shared_data, frame_shape, shared_annotated_bigface, annotated_frame_lock_bigface, employee_id):
+def process_rollers_bigface(head_bf_shared_data, shared_frame_bigface, frame_lock_bigface, roller_queue_bigface, model_bigface_path, proximity_count_bigface, roller_updation_dict, queue_lock, shared_data, frame_shape, shared_annotated_bigface, annotated_frame_lock_bigface, employee_id):
 
     """Process frames for YOLO inference."""
     
@@ -1038,35 +1038,6 @@ def process_rollers_bigface(shared_frame_bigface, frame_lock_bigface, roller_que
         print("✅ BigFace model loaded successfully on CPU")
         
 
-    head_frames_folder = f"C:\\Users\\{os.getlogin()}\\Desktop\\inference\\bf\\head_frames"
-    os.makedirs(head_frames_folder, exist_ok=True)
-    print(f"📁 HEAD CLASSIFICATION: Created folder {head_frames_folder}")
-    print("HEAD CLASSIFICATION PROCESSOR: Started")
-
-
-    shared_data['show_system_ready_popup'] = True
-        
-    latest_min, latest_max = get_roller_distance_parameters()
-    model = YOLO(r"C:\Users\NBC\Downloads\head train 12 - 4 39 PM.pt")
-    if torch.cuda.is_available():
-        torch.cuda.set_per_process_memory_fraction(0.8)  # Reserve GPU memory
-        model.to('cuda', non_blocking=True)
-        torch.cuda.empty_cache()  # Clear unused memory 
-        print("✅ Head model loaded successfully on GPU")
-    else:
-        model.to('cpu')
-        print("✅ Head model loaded successfully on CPU")
-        
-
-    black_frame = np.zeros(frame_shape, dtype=np.uint8)
-    try:
-
-        results = model.predict(black_frame, device=0, conf=0.5, verbose=False)
-        print("Head Model Processed on Black Frame ")
-    except Exception as e:
-        print(f"Error during head classification model inference: {e}")
-
-    previous_head_status = False
 
     def point_inside(rectangle, list_of_all_rollers , roller_number):
 
@@ -1099,80 +1070,22 @@ def process_rollers_bigface(shared_frame_bigface, frame_lock_bigface, roller_que
     previous_bf_state = False
     frame_number = 0  # Initialize frame number
     roller_id_counter = 0  # Initialize roller ID counter
-    roller_dict = {}
+    # roller_dict = {}
     OD_PRESENCE = False
 
     start_time = time.time()
     while True:
+
         current_bf_state = shared_data["bigface_presence"]
-        current_head_state = shared_data["head_classification_sensor"]
-        
+
         if current_bf_state and not previous_bf_state:
 
             bf_triggered = True
             roller_id_counter += 1
 
 
-            roller_dict[roller_id_counter] = {'defect': False , 'defect_names': ["No defect"]}
-            print(f"\n🎯 BF New roller detected! Assigned Roller ID: {roller_id_counter} , in frame number : {frame_number + 1}", roller_dict)
-
-        if current_head_state and not previous_head_status:
-            with frame_lock_bigface:
-                np_frame = np.frombuffer(shared_frame_bigface.get_obj(), dtype=np.uint8).reshape(frame_shape)
-                frame = np_frame.copy()
-
-            results = model.predict(frame, device=0, conf=0.7, verbose=False, half=True, agnostic_nms=True)
-
-            boxes = results[0].boxes.xyxy.cpu().numpy()  # shape: [N, 4]
-            classes = results[0].boxes.cls.cpu().numpy()  # class IDs
-            x1r, y1r, x2r, y2r = 0, 0, 0, 0
-            x1d, y1d, x2d, y2d = 0, 0, 0, 0 
-            for (x1,y1,x2,y2),cls in zip(boxes,classes):
-                if cls == 0:
-                    x1d, y1d, x2d, y2d = x1, y1, x2, y2
-                elif cls == 1:
-                    x1r, y1r, x2r, y2r = x1, y1, x2, y2
-
-
-            horizontal_distance = ( (x2r - x1r) - (x2d - x1d) )/2
-            vertical_distance = ( (y2r - y1r) - (y2d - y1d) )/2
-
-            distance_pixels = (horizontal_distance + vertical_distance)/2
-
-            if distance_pixels < latest_min:
-                head_type = "High Head"
-            elif distance_pixels > latest_max:
-                head_type = "Down Head"
-            else:
-                head_type = "Normal"
-
-            print(f"HEAD TYPE: {head_type}, Roller ID: {roller_id_counter}")
-            if head_type == "High Head" or head_type == "Down Head":
-                data = roller_dict[roller_id_counter]["defect"] | True
-                defect_names = roller_dict[roller_id_counter]['defect_names'] + [head_type]
-                roller_dict[roller_id_counter] = {'defect': data, 'defect_names': defect_names}
-
-            # Create annotated frame for head classification
-            annotated_frame = results[0].plot()
-
-            roller_text = f"Roller Id : {roller_id_counter}"
-            head_type_text = f"Head Type : {head_type}"
-            distance_text = f"Distance : {distance_pixels:.2f}mm"
-
-            cv2.putText(annotated_frame, roller_text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-            cv2.putText(annotated_frame, head_type_text, (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-            cv2.putText(annotated_frame, distance_text, (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-            
-            # Optimized: Cache datetime object to avoid multiple calls
-            now = datetime.now()
-            timestamp = now.strftime("%Y%m%d_%H%M%S_%f")[:-3]  # Include milliseconds
-            head_frame_filename = f"{timestamp}_{roller_id_counter}.jpg"
-            head_frame_path = os.path.join(head_frames_folder, head_frame_filename)
-            success = cv2.imwrite(head_frame_path, annotated_frame)
-            if success:
-                print(f"IMAGE STORED FOR HEAD {roller_id_counter}")
-
-        previous_head_status = current_head_state
+            head_bf_shared_data[roller_id_counter] = {'defect': False , 'defect_names': ["No defect"]}
+            print(f"\n🎯 BF New roller detected! Assigned Roller ID: {roller_id_counter} , in frame number : {frame_number + 1}", head_bf_shared_data)
 
         if bf_triggered:
             with frame_lock_bigface:
@@ -1275,23 +1188,25 @@ def process_rollers_bigface(shared_frame_bigface, frame_lock_bigface, roller_que
                     defect_name = "No Defect" if not defect_detected else model_bigface.names[detection[5]]
 
                     # print(" found roller_id has defect " , roller_id , " with defect name " , defect_name)
-                    if roller_id in roller_dict:
-                        data = roller_dict[roller_id]["defect"] | defect_detected
-                        defect_names = roller_dict[roller_id]['defect_names'] + [defect_name]
-                        roller_dict[roller_id] = {'defect': data, 'defect_names': defect_names}
+                    if roller_id in head_bf_shared_data:
+                        data = head_bf_shared_data[roller_id]["defect"] | defect_detected
+                        defect_names = head_bf_shared_data[roller_id]['defect_names'] + [defect_name]
+                        head_bf_shared_data[roller_id] = {'defect': data, 'defect_names': defect_names}
                     else:
-                        roller_dict[roller_id] = {'defect': defect_detected, 'defect_names': [defect_name]}
-                    print("roller_dict", roller_dict)
+                        head_bf_shared_data[roller_id] = {'defect': defect_detected, 'defect_names': [defect_name]}
+                    print("head_bf_shared_data", head_bf_shared_data)
 
-            if shared_data['od_presence'] and not OD_PRESENCE and len(roller_dict) > 0:
+    
 
+            if shared_data['od_presence'] and not OD_PRESENCE and len(head_bf_shared_data) > 0:
+                
                 OD_PRESENCE = True  # 🔧 FIX: Set flag immediately to prevent duplicate logging
                 print("BIGFACE DETECTED - PROCESSING ROLLER FOR CSV LOGGING")
                 print()
 
-                defect_detected = list(roller_dict.values())[0]['defect']
-                roller_id = list(roller_dict.keys())[0]
-                defect_names = list(roller_dict.values())[0]['defect_names']
+                defect_detected = list(head_bf_shared_data.values())[0]['defect']
+                roller_id = list(head_bf_shared_data.keys())[0]
+                defect_names = list(head_bf_shared_data.values())[0]['defect_names']
 
                
                 try:
@@ -1312,7 +1227,7 @@ def process_rollers_bigface(shared_frame_bigface, frame_lock_bigface, roller_que
                     print(f"❌ Error logging OD roller {roller_id} to tracking CSV: {tracking_error}")
 
 
-                first_key = sorted(list(roller_dict.keys()))[0]
+                first_key = sorted(list(head_bf_shared_data.keys()))[0]
 
 
                 roller_queue_bigface.put(defect_detected)
@@ -1320,7 +1235,7 @@ def process_rollers_bigface(shared_frame_bigface, frame_lock_bigface, roller_que
                 roller_updation_dict[first_key] = int(defect_detected)
                 print("After updation ROLLER UPDATION DICT:", roller_updation_dict)
                 # print_queue_without_emptying(roller_queue_od)
-                roller_dict.pop(first_key)
+                head_bf_shared_data.pop(first_key)
 
             elif not shared_data['od_presence']:
                 OD_PRESENCE = False  
